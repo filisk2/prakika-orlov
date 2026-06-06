@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="glass-card">
+    <div class="glass-card-header">
+        <h5><i class="fas fa-plane"></i> Каталог туров</h5>
+        <a href="{{ url_for('tours_create') }}" class="btn-neon">
+            <i class="fas fa-plus"></i> Создать тур
+        </a>
+    </div>
+    
+    <!-- Поиск и фильтр -->
+    <div style="display: grid; grid-template-columns: 1fr auto; gap: 15px; margin-bottom: 25px;">
+        <input type="text" id="searchInput" class="form-control" placeholder="🔍 Поиск туров...">
+        <select id="countryFilter" class="form-control" style="width: 200px;">
+            <option value="">Все страны</option>
+            {% for country in countries %}
+            <option value="{{ country.name }}">{{ country.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;" id="toursGrid">
+        {% for tour in tours %}
+        <div class="tour-card" data-name="{{ tour.name|lower }}" data-country="{{ tour.country.name }}">
+            <div style="background: linear-gradient(135deg, rgba(0,255,255,0.1), rgba(255,0,255,0.1)); border-radius: 15px; padding: 20px; border: 1px solid rgba(0,255,255,0.3); transition: all 0.3s;">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                    <div>
+                        <i class="fas fa-umbrella-beach" style="color: #00ffff; font-size: 28px;"></i>
+                        <h4 style="margin-top: 10px; margin-bottom: 5px;">{{ tour.name }}</h4>
+                        <p style="color: rgba(255,255,255,0.6); font-size: 14px;">
+                            <i class="fas fa-map-marker-alt"></i> {{ tour.country.name }}
+                        </p>
+                    </div>
+                    <div>
+                        <a href="{{ url_for('tours_edit', id=tour.id) }}" class="btn-warning-neon" style="padding: 6px 10px; border-radius: 8px; display: inline-block; margin-right: 5px; text-decoration: none;">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <form method="POST" action="{{ url_for('tours_delete', id=tour.id) }}" style="display: inline;" onsubmit="return confirm('Удалить тур {{ tour.name }}?');">
+                            <button type="submit" class="btn-danger-neon" style="padding: 6px 10px; border-radius: 8px; border: none; cursor: pointer;">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div style="margin-top: 15px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span><i class="fas fa-calendar"></i> {{ tour.days }} дней</span>
+                        <span><i class="fas fa-ruble-sign"></i> {{ '{:,.0f}'.format(tour.price) }} ₽</span>
+                    </div>
+                    <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin-top: 10px;">
+                        {{ tour.description[:80] }}{% if tour.description|length > 80 %}...{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if not tours %}
+    <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">
+        <i class="fas fa-inbox"></i> Нет добавленных туров<br>
+        <a href="{{ url_for('tours_create') }}" class="btn-neon" style="margin-top: 15px; display: inline-block;">
+            Создать первый тур
+        </a>
+    </p>
+    {% endif %}
+</div>
+
+<script>
+document.getElementById('searchInput').addEventListener('keyup', filterTours);
+document.getElementById('countryFilter').addEventListener('change', filterTours);
+
+function filterTours() {
+    let searchText = document.getElementById('searchInput').value.toLowerCase();
+    let countryFilter = document.getElementById('countryFilter').value;
+    let cards = document.querySelectorAll('.tour-card');
+    
+    cards.forEach(card => {
+        let name = card.getAttribute('data-name');
+        let country = card.getAttribute('data-country');
+        
+        let matchesSearch = name.includes(searchText);
+        let matchesCountry = countryFilter === '' || country === countryFilter;
+        
+        card.style.display = matchesSearch && matchesCountry ? 'block' : 'none';
+    });
+}
+</script>
+{% endblock %}

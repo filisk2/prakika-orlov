@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-file-alt"></i> {% if application %}Редактировать{% else %}Создать{% endif %} заявку</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="mb-3">
+                <label for="client_id" class="form-label">Клиент <span class="text-danger">*</span></label>
+                <select class="form-select" id="client_id" name="client_id" {% if application %}disabled{% endif %}>
+                    <option value="">Выберите клиента</option>
+                    {% for client in clients %}
+                    <option value="{{ client.id }}" {% if application and application.client_id == client.id %}selected{% endif %}>
+                        {{ client.full_name }} ({{ client.phone }})
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if application %}
+                <input type="hidden" name="client_id" value="{{ application.client_id }}">
+                {% endif %}
+            </div>
+            
+            <div class="mb-3">
+                <label for="tour_id" class="form-label">Тур <span class="text-danger">*</span></label>
+                <select class="form-select" id="tour_id" name="tour_id" {% if application %}disabled{% endif %}>
+                    <option value="">Выберите тур</option>
+                    {% for tour in tours %}
+                    <option value="{{ tour.id }}" {% if application and application.tour_id == tour.id %}selected{% endif %}>
+                        {{ tour.name }} ({{ tour.country.name }}) - {{ '{:,.0f}'.format(tour.price) }} руб.
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if application %}
+                <input type="hidden" name="tour_id" value="{{ application.tour_id }}">
+                {% endif %}
+            </div>
+            
+            <div class="mb-3">
+                <label for="status" class="form-label">Статус</label>
+                <select class="form-select" id="status" name="status">
+                    <option value="new" {% if application and application.status == 'new' %}selected{% endif %}>Новая</option>
+                    <option value="confirmed" {% if application and application.status == 'confirmed' %}selected{% endif %}>Подтверждена</option>
+                    <option value="cancelled" {% if application and application.status == 'cancelled' %}selected{% endif %}>Отменена</option>
+                </select>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Сохранить
+            </button>
+            <a href="{{ url_for('applications_list') }}" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Отмена
+            </a>
+        </form>
+    </div>
+</div>
+{% endblock %}

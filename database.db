@@ -1,0 +1,146 @@
+import os
+import sys
+from werkzeug.security import generate_password_hash
+
+# Добавляем текущую директорию в путь
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from app import app
+from models import db, User, Country, Tour, Client, Application
+from datetime import datetime
+
+with app.app_context():
+    # Очищаем базу данных
+    print("Очистка базы данных...")
+    db.drop_all()
+    db.create_all()
+    
+    print("Создание тестовых данных...")
+    
+    # 1. Создаем страны
+    countries_data = [
+        'Россия', 'Турция', 'Египет', 'Италия', 'Таиланд', 
+        'ОАЭ', 'Мальдивы', 'Греция', 'Испания', 'Франция'
+    ]
+    countries = {}
+    for country_name in countries_data:
+        country = Country(name=country_name)
+        db.session.add(country)
+        countries[country_name] = country
+    db.session.commit()
+    print(f"  ✓ Добавлено {len(countries_data)} стран")
+    
+    # 2. Создаем пользователей с разными ролями
+    admin = User(
+        username='admin',
+        email='admin@travel-agency.ru',
+        password_hash=generate_password_hash('admin123'),
+        role='admin',
+        is_active=True
+    )
+    manager = User(
+        username='manager',
+        email='manager@travel-agency.ru',
+        password_hash=generate_password_hash('manager123'),
+        role='manager',
+        is_active=True
+    )
+    viewer = User(
+        username='viewer',
+        email='viewer@travel-agency.ru',
+        password_hash=generate_password_hash('viewer123'),
+        role='viewer',
+        is_active=True
+    )
+    db.session.add_all([admin, manager, viewer])
+    db.session.commit()
+    print("  ✓ Созданы пользователи:")
+    print("    👑 Администратор: admin / admin123")
+    print("    ⚙️ Менеджер:      manager / manager123")
+    print("    👁️ Наблюдатель:   viewer / viewer123")
+    
+    # 3. Создаем туры
+    tours_data = [
+        ('Отдых в Анталии', 'Турция', 45000, 7, 'Отель 5*, все включено, авиаперелет, трансфер'),
+        ('Пирамиды и Каир', 'Египет', 38000, 5, 'Экскурсионный тур, проживание в отеле 4*, завтраки'),
+        ('Римские каникулы', 'Италия', 85000, 6, 'Авиаперелет, отель 4* в центре, завтраки'),
+        ('Пхукет рай', 'Таиланд', 120000, 10, 'Отель 5*, завтраки, страховка, трансфер'),
+        ('Дубай будущего', 'ОАЭ', 95000, 7, 'Отель 5*, завтраки, экскурсии в подарок'),
+        ('Мальдивская сказка', 'Мальдивы', 250000, 8, 'Вилла на воде, завтраки, перелет'),
+        ('Афинские каникулы', 'Греция', 65000, 6, 'Отель 4*, завтраки, экскурсии'),
+        ('Барселона фламенко', 'Испания', 75000, 7, 'Отель 4*, завтраки, авиабилеты'),
+        ('Париж любви', 'Франция', 88000, 5, 'Отель 4*, завтраки, экскурсии'),
+        ('Байкальская сказка', 'Россия', 35000, 4, 'Проживание, питание, экскурсии'),
+    ]
+    
+    tours = []
+    for name, country_name, price, days, desc in tours_data:
+        tour = Tour(
+            name=name,
+            country_id=countries[country_name].id,
+            price=price,
+            days=days,
+            description=desc
+        )
+        db.session.add(tour)
+        tours.append(tour)
+    db.session.commit()
+    print(f"  ✓ Добавлено {len(tours_data)} туров")
+    
+    # 4. Создаем клиентов
+    clients_data = [
+        ('Иванов Иван Иванович', '+7 (999) 123-45-67', 'ivan@mail.ru'),
+        ('Петрова Мария Сергеевна', '+7 (999) 234-56-78', 'maria@mail.ru'),
+        ('Сидоров Алексей Петрович', '+7 (999) 345-67-89', 'alex@mail.ru'),
+        ('Кузнецова Анна Владимировна', '+7 (999) 456-78-90', 'anna@mail.ru'),
+        ('Смирнов Дмитрий Олегович', '+7 (999) 567-89-01', 'dmitry@mail.ru'),
+        ('Васильева Елена Николаевна', '+7 (999) 678-90-12', 'elena@mail.ru'),
+    ]
+    
+    clients = []
+    for name, phone, email in clients_data:
+        client = Client(full_name=name, phone=phone, email=email)
+        db.session.add(client)
+        clients.append(client)
+    db.session.commit()
+    print(f"  ✓ Добавлено {len(clients_data)} клиентов")
+    
+    # 5. Создаем заявки
+    applications_data = [
+        (clients[0], tours[0], 'new'),
+        (clients[1], tours[2], 'confirmed'),
+        (clients[2], tours[1], 'cancelled'),
+        (clients[3], tours[4], 'new'),
+        (clients[4], tours[6], 'confirmed'),
+        (clients[0], tours[8], 'new'),
+        (clients[5], tours[3], 'confirmed'),
+        (clients[1], tours[5], 'new'),
+    ]
+    
+    for client, tour, status in applications_data:
+        application = Application(
+            client_id=client.id,
+            tour_id=tour.id,
+            status=status
+        )
+        db.session.add(application)
+    db.session.commit()
+    print(f"  ✓ Добавлено {len(applications_data)} заявок")
+    
+    print("\n" + "="*50)
+    print("База данных успешно заполнена тестовыми данными!")
+    print("="*50)
+    print("\nТестовые учетные записи:")
+    print("  👑 Администратор (полный доступ):     admin / admin123")
+    print("  ⚙️ Менеджер (управление турами):     manager / manager123")
+    print("  👁️ Наблюдатель (только просмотр):    viewer / viewer123")
+    print("\nМатрица прав:")
+    print("  📊 Dashboard - все")
+    print("  🌍 Страны - только admin")
+    print("  ✈️ Туры - admin и manager")
+    print("  👥 Клиенты - admin/manager (ред), viewer (просмотр)")
+    print("  🎫 Заявки - admin/manager (ред), viewer (просмотр)")
+    print("  👤 Пользователи - только admin")
+    print("  📜 Журнал - только admin")
+    print("\nЗапустите приложение командой: python app.py")
+    print("Затем откройте в браузере: http://127.0.0.1:5000")

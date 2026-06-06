@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px;">
+    <div class="stat-card">
+        <div class="icon">
+            <i class="fas fa-globe-americas"></i>
+        </div>
+        <div class="value">{{ total_countries }}</div>
+        <div class="label">Стран в каталоге</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="icon">
+            <i class="fas fa-umbrella-beach"></i>
+        </div>
+        <div class="value">{{ total_tours }}</div>
+        <div class="label">Доступных туров</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="icon">
+            <i class="fas fa-users"></i>
+        </div>
+        <div class="value">{{ total_clients }}</div>
+        <div class="label">Активных клиентов</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="icon">
+            <i class="fas fa-ticket-alt"></i>
+        </div>
+        <div class="value">{{ total_applications }}</div>
+        <div class="label">Оформлено заявок</div>
+    </div>
+</div>
+
+<div class="row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+    <div class="glass-card">
+        <div class="glass-card-header">
+            <h5><i class="fas fa-clock"></i> Последние заявки</h5>
+            <a href="{{ url_for('applications_list') }}" class="btn-neon" style="padding: 5px 15px; font-size: 12px;">
+                Все заявки <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        {% if recent_applications %}
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Клиент</th>
+                        <th>Тур</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for app in recent_applications %}
+                    <tr>
+                        <td>{{ app.client.full_name[:20] }}{% if app.client.full_name|length > 20 %}...{% endif %}</td>
+                        <td>{{ app.tour.name[:25] }}{% if app.tour.name|length > 25 %}...{% endif %}</td>
+                        <td>{{ app.application_date.strftime('%d.%m.%Y') }}</td>
+                        <td>
+                            <span class="badge badge-{{ app.status }}">
+                                {% if app.status == 'new' %}🟢 Новая
+                                {% elif app.status == 'confirmed' %}✅ Подтверждена
+                                {% else %}❌ Отменена{% endif %}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">
+            <i class="fas fa-inbox"></i> Нет заявок
+        </p>
+        {% endif %}
+    </div>
+    
+    <div class="glass-card">
+        <div class="glass-card-header">
+            <h5><i class="fas fa-history"></i> Активность системы</h5>
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('activity_log') }}" class="btn-neon" style="padding: 5px 15px; font-size: 12px;">
+                Все записи <i class="fas fa-arrow-right"></i>
+            </a>
+            {% endif %}
+        </div>
+        {% if recent_logs %}
+        <div style="max-height: 300px; overflow-y: auto;">
+            {% for log in recent_logs %}
+            <div style="padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong style="color: #00ffff;">{{ log.user.username }}</strong>
+                        <span style="color: rgba(255,255,255,0.7); font-size: 14px;">{{ log.details or log.action }}</span>
+                    </div>
+                    <small style="color: rgba(255,255,255,0.4);">{{ log.timestamp.strftime('%H:%M') }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">
+            <i class="fas fa-inbox"></i> Нет активности
+        </p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

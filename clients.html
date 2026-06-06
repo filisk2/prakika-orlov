@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="glass-card">
+    <div class="glass-card-header">
+        <h5><i class="fas fa-ticket-alt"></i> Заявки на туры</h5>
+        {% if can_edit %}
+        <a href="{{ url_for('applications_create') }}" class="btn-neon">
+            <i class="fas fa-plus"></i> Создать заявку
+        </a>
+        {% endif %}
+    </div>
+    
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Клиент</th>
+                    <th>Тур</th>
+                    <th>Дата</th>
+                    <th>Статус</th>
+                    {% if can_edit %}
+                    <th>Действия</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in applications %}
+                <tr>
+                    <td>{{ app.id }}</td>
+                    <td>{{ app.client.full_name }}</td>
+                    <td>{{ app.tour.name }}</td>
+                    <td>{{ app.application_date.strftime('%d.%m.%Y') }}</td>
+                    <td>
+                        <span class="badge badge-{{ app.status }}">
+                            {% if app.status == 'new' %}🟢 Новая
+                            {% elif app.status == 'confirmed' %}✅ Подтверждена
+                            {% else %}❌ Отменена{% endif %}
+                        </span>
+                    </td>
+                    {% if can_edit %}
+                    <td>
+                        <a href="{{ url_for('applications_edit', id=app.id) }}" class="btn-warning-neon" style="padding: 5px 10px; border-radius: 8px; display: inline-block; text-decoration: none;">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <form method="POST" action="{{ url_for('applications_delete', id=app.id) }}" style="display: inline;" onsubmit="return confirm('Удалить заявку?');">
+                            <button type="submit" class="btn-danger-neon" style="padding: 5px 10px; border-radius: 8px; border: none; cursor: pointer;">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    {% if not applications %}
+    <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">
+        <i class="fas fa-inbox"></i> Нет созданных заявок
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

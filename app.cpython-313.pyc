@@ -1,0 +1,614 @@
+from flask import Flask, render_template, request, redirect, url_for, flash
+from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
+import os
+from dotenv import load_dotenv
+
+# Загружаем переменные окружения
+load_dotenv()
+
+# Создаем приложение Flask
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-key-for-testing')
+
+# Создаем папку database если её нет
+database_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database')
+if not os.path.exists(database_dir):
+    os.makedirs(database_dir)
+    print(f"Создана папка: {database_dir}")
+
+# Используем абсолютный путь к базе данных
+db_path = os.path.join(database_dir, 'database.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Импортируем db из models
+from models import db, User, ActivityLog, Country, Tour, Client, Application
+
+# Инициализируем db с app
+db.init_app(app)
+
+# Настройка LoginManager
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'login'
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+# Декоратор для проверки ролей
+def role_required(allowed_roles):
+    """Декоратор для проверки прав доступа по ролям"""
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not current_user.is_authenticated:
+                flash('Пожалуйста, войдите в систему', 'danger')
+                return redirect(url_for('login'))
+            if current_user.role not in allowed_roles:
+                flash('У вас недостаточно прав для доступа к этому разделу', 'danger')
+                return redirect(url_for('dashboard'))
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
+
+# Функция для записи действий в журнал
+def log_action(user_id, action, entity=None, entity_id=None, details=None):
+    try:
+        log = ActivityLog(
+            user_id=user_id, 
+            action=action, 
+            entity=entity,
+            entity_id=entity_id, 
+            details=details
+        )
+        db.session.add(log)
+        db.session.commit()
+    except Exception as e:
+        print(f"Ошибка записи в журнал: {e}")
+        db.session.rollback()
+
+# ==================== АУТЕНТИФИКАЦИЯ ====================
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        user = User.query.filter_by(username=username).first()
+        
+        if user and check_password_hash(user.password_hash, password) and user.is_active:
+            login_user(user)
+            log_action(user.id, 'login', details=f'Пользователь {user.username} вошел в систему')
+            flash('Успешный вход!', 'success')
+            return redirect(url_for('dashboard'))
+        else:
+            flash('Неверное имя пользователя или пароль', 'danger')
+    
+    return render_template('login.html')
+
+@app.route('/logout')
+@login_required
+def logout():
+    log_action(current_user.id, 'logout', details=f'Пользователь {current_user.username} вышел из системы')
+    logout_user()
+    flash('Вы вышли из системы', 'info')
+    return redirect(url_for('login'))
+
+# ==================== DASHBOARD (доступ всем) ====================
+@app.route('/')
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    total_tours = Tour.query.count()
+    total_clients = Client.query.count()
+    total_applications = Application.query.count()
+    total_countries = Country.query.count()
+    
+    recent_applications = Application.query.order_by(Application.application_date.desc()).limit(5).all()
+    recent_logs = ActivityLog.query.order_by(ActivityLog.timestamp.desc()).limit(5).all()
+    
+    return render_template('dashboard.html', 
+                         total_tours=total_tours,
+                         total_clients=total_clients, 
+                         total_applications=total_applications,
+                         total_countries=total_countries,
+                         recent_applications=recent_applications,
+                         recent_logs=recent_logs)
+
+# ==================== УПРАВЛЕНИЕ СТРАНАМИ (только admin) ====================
+@app.route('/admin/countries')
+@login_required
+@role_required(['admin'])
+def countries_list():
+    countries = Country.query.all()
+    return render_template('countries.html', countries=countries)
+
+@app.route('/admin/countries/create', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin'])
+def countries_create():
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        
+        if not name:
+            flash('Название страны обязательно для заполнения', 'danger')
+        else:
+            existing = Country.query.filter_by(name=name).first()
+            if existing:
+                flash('Страна с таким названием уже существует', 'danger')
+            else:
+                country = Country(name=name)
+                db.session.add(country)
+                db.session.commit()
+                log_action(current_user.id, 'create', 'Country', country.id, f'Добавлена страна: {name}')
+                flash('Страна успешно добавлена', 'success')
+                return redirect(url_for('countries_list'))
+    
+    return render_template('country_form.html', country=None)
+
+@app.route('/admin/countries/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin'])
+def countries_edit(id):
+    country = Country.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        
+        if not name:
+            flash('Название страны обязательно для заполнения', 'danger')
+        else:
+            existing = Country.query.filter(Country.name == name, Country.id != id).first()
+            if existing:
+                flash('Страна с таким названием уже существует', 'danger')
+            else:
+                old_name = country.name
+                country.name = name
+                db.session.commit()
+                log_action(current_user.id, 'update', 'Country', country.id, f'Страна переименована: {old_name} -> {name}')
+                flash('Страна успешно обновлена', 'success')
+                return redirect(url_for('countries_list'))
+    
+    return render_template('country_form.html', country=country)
+
+@app.route('/admin/countries/delete/<int:id>', methods=['POST'])
+@login_required
+@role_required(['admin'])
+def countries_delete(id):
+    country = Country.query.get_or_404(id)
+    
+    if country.tours and len(country.tours) > 0:
+        flash(f'Невозможно удалить страну "{country.name}", так как к ней привязаны туры', 'danger')
+    else:
+        log_action(current_user.id, 'delete', 'Country', country.id, f'Удалена страна: {country.name}')
+        db.session.delete(country)
+        db.session.commit()
+        flash('Страна успешно удалена', 'success')
+    
+    return redirect(url_for('countries_list'))
+
+# ==================== УПРАВЛЕНИЕ ТУРАМИ (admin и manager) ====================
+@app.route('/admin/tours')
+@login_required
+@role_required(['admin', 'manager'])
+def tours_list():
+    tours = Tour.query.all()
+    countries = Country.query.all()
+    return render_template('tours.html', tours=tours, countries=countries, can_edit=True)
+
+@app.route('/admin/tours/create', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def tours_create():
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        country_id = request.form.get('country_id')
+        price = request.form.get('price')
+        days = request.form.get('days')
+        description = request.form.get('description', '').strip()
+        
+        errors = False
+        if not name:
+            flash('Название тура обязательно', 'danger')
+            errors = True
+        if not country_id:
+            flash('Выберите страну', 'danger')
+            errors = True
+        if not price:
+            flash('Цена обязательна', 'danger')
+            errors = True
+        else:
+            try:
+                price = float(price)
+                if price < 0:
+                    flash('Цена не может быть отрицательной', 'danger')
+                    errors = True
+            except ValueError:
+                flash('Цена должна быть числом', 'danger')
+                errors = True
+        
+        if not days:
+            flash('Количество дней обязательно', 'danger')
+            errors = True
+        else:
+            try:
+                days = int(days)
+                if days <= 0:
+                    flash('Количество дней должно быть положительным', 'danger')
+                    errors = True
+            except ValueError:
+                flash('Количество дней должно быть целым числом', 'danger')
+                errors = True
+        
+        if not errors:
+            tour = Tour(
+                name=name,
+                country_id=int(country_id),
+                price=price,
+                days=days,
+                description=description
+            )
+            db.session.add(tour)
+            db.session.commit()
+            log_action(current_user.id, 'create', 'Tour', tour.id, f'Добавлен тур: {name}')
+            flash('Тур успешно добавлен', 'success')
+            return redirect(url_for('tours_list'))
+    
+    countries = Country.query.all()
+    return render_template('tour_form.html', tour=None, countries=countries)
+
+@app.route('/admin/tours/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def tours_edit(id):
+    tour = Tour.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        country_id = request.form.get('country_id')
+        price = request.form.get('price')
+        days = request.form.get('days')
+        description = request.form.get('description', '').strip()
+        
+        errors = False
+        if not name:
+            flash('Название тура обязательно', 'danger')
+            errors = True
+        if not country_id:
+            flash('Выберите страну', 'danger')
+            errors = True
+        if not price:
+            flash('Цена обязательна', 'danger')
+            errors = True
+        else:
+            try:
+                price = float(price)
+                if price < 0:
+                    flash('Цена не может быть отрицательной', 'danger')
+                    errors = True
+            except ValueError:
+                flash('Цена должна быть числом', 'danger')
+                errors = True
+        
+        if not days:
+            flash('Количество дней обязательно', 'danger')
+            errors = True
+        else:
+            try:
+                days = int(days)
+                if days <= 0:
+                    flash('Количество дней должно быть положительным', 'danger')
+                    errors = True
+            except ValueError:
+                flash('Количество дней должно быть целым числом', 'danger')
+                errors = True
+        
+        if not errors:
+            tour.name = name
+            tour.country_id = int(country_id)
+            tour.price = price
+            tour.days = days
+            tour.description = description
+            db.session.commit()
+            log_action(current_user.id, 'update', 'Tour', tour.id, f'Обновлен тур: {name}')
+            flash('Тур успешно обновлен', 'success')
+            return redirect(url_for('tours_list'))
+    
+    countries = Country.query.all()
+    return render_template('tour_form.html', tour=tour, countries=countries)
+
+@app.route('/admin/tours/delete/<int:id>', methods=['POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def tours_delete(id):
+    tour = Tour.query.get_or_404(id)
+    
+    if tour.applications and len(tour.applications) > 0:
+        flash(f'Невозможно удалить тур "{tour.name}", так как на него есть заявки', 'danger')
+    else:
+        log_action(current_user.id, 'delete', 'Tour', tour.id, f'Удален тур: {tour.name}')
+        db.session.delete(tour)
+        db.session.commit()
+        flash('Тур успешно удален', 'success')
+    
+    return redirect(url_for('tours_list'))
+
+# ==================== УПРАВЛЕНИЕ КЛИЕНТАМИ (admin, manager, viewer) ====================
+@app.route('/admin/clients')
+@login_required
+@role_required(['admin', 'manager', 'viewer'])
+def clients_list():
+    clients = Client.query.all()
+    can_edit = current_user.role != 'viewer'
+    return render_template('clients.html', clients=clients, can_edit=can_edit)
+
+@app.route('/admin/clients/create', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def clients_create():
+    if request.method == 'POST':
+        full_name = request.form.get('full_name', '').strip()
+        phone = request.form.get('phone', '').strip()
+        email = request.form.get('email', '').strip()
+        
+        errors = False
+        if not full_name:
+            flash('ФИО обязательно', 'danger')
+            errors = True
+        if not phone:
+            flash('Телефон обязателен', 'danger')
+            errors = True
+        
+        if not errors:
+            client = Client(full_name=full_name, phone=phone, email=email)
+            db.session.add(client)
+            db.session.commit()
+            log_action(current_user.id, 'create', 'Client', client.id, f'Добавлен клиент: {full_name}')
+            flash('Клиент успешно добавлен', 'success')
+            return redirect(url_for('clients_list'))
+    
+    return render_template('client_form.html', client=None)
+
+@app.route('/admin/clients/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def clients_edit(id):
+    client = Client.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        full_name = request.form.get('full_name', '').strip()
+        phone = request.form.get('phone', '').strip()
+        email = request.form.get('email', '').strip()
+        
+        errors = False
+        if not full_name:
+            flash('ФИО обязательно', 'danger')
+            errors = True
+        if not phone:
+            flash('Телефон обязателен', 'danger')
+            errors = True
+        
+        if not errors:
+            client.full_name = full_name
+            client.phone = phone
+            client.email = email
+            db.session.commit()
+            log_action(current_user.id, 'update', 'Client', client.id, f'Обновлен клиент: {full_name}')
+            flash('Клиент успешно обновлен', 'success')
+            return redirect(url_for('clients_list'))
+    
+    return render_template('client_form.html', client=client)
+
+@app.route('/admin/clients/delete/<int:id>', methods=['POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def clients_delete(id):
+    client = Client.query.get_or_404(id)
+    
+    if client.applications and len(client.applications) > 0:
+        flash(f'Невозможно удалить клиента "{client.full_name}", так как у него есть заявки', 'danger')
+    else:
+        log_action(current_user.id, 'delete', 'Client', client.id, f'Удален клиент: {client.full_name}')
+        db.session.delete(client)
+        db.session.commit()
+        flash('Клиент успешно удален', 'success')
+    
+    return redirect(url_for('clients_list'))
+
+# ==================== УПРАВЛЕНИЕ ЗАЯВКАМИ (admin, manager, viewer) ====================
+@app.route('/admin/applications')
+@login_required
+@role_required(['admin', 'manager', 'viewer'])
+def applications_list():
+    applications = Application.query.all()
+    can_edit = current_user.role != 'viewer'
+    return render_template('applications.html', applications=applications, can_edit=can_edit)
+
+@app.route('/admin/applications/create', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def applications_create():
+    if request.method == 'POST':
+        client_id = request.form.get('client_id')
+        tour_id = request.form.get('tour_id')
+        status = request.form.get('status', 'new')
+        
+        if not client_id or not tour_id:
+            flash('Выберите клиента и тур', 'danger')
+        else:
+            application = Application(
+                client_id=int(client_id),
+                tour_id=int(tour_id),
+                status=status
+            )
+            db.session.add(application)
+            db.session.commit()
+            log_action(current_user.id, 'create', 'Application', application.id, 
+                      f'Создана заявка для клиента ID:{client_id} на тур ID:{tour_id}')
+            flash('Заявка успешно создана', 'success')
+            return redirect(url_for('applications_list'))
+    
+    clients = Client.query.all()
+    tours = Tour.query.all()
+    return render_template('application_form.html', application=None, clients=clients, tours=tours)
+
+@app.route('/admin/applications/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def applications_edit(id):
+    application = Application.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        status = request.form.get('status')
+        
+        if status:
+            old_status = application.status
+            application.status = status
+            db.session.commit()
+            log_action(current_user.id, 'update', 'Application', application.id, 
+                      f'Изменен статус заявки с {old_status} на {status}')
+            flash('Заявка успешно обновлена', 'success')
+            return redirect(url_for('applications_list'))
+    
+    clients = Client.query.all()
+    tours = Tour.query.all()
+    return render_template('application_form.html', application=application, clients=clients, tours=tours)
+
+@app.route('/admin/applications/delete/<int:id>', methods=['POST'])
+@login_required
+@role_required(['admin', 'manager'])
+def applications_delete(id):
+    application = Application.query.get_or_404(id)
+    log_action(current_user.id, 'delete', 'Application', application.id, f'Удалена заявка ID:{id}')
+    db.session.delete(application)
+    db.session.commit()
+    flash('Заявка успешно удалена', 'success')
+    return redirect(url_for('applications_list'))
+
+# ==================== УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ (только admin) ====================
+@app.route('/admin/users')
+@login_required
+@role_required(['admin'])
+def users_list():
+    users = User.query.all()
+    return render_template('users.html', users=users)
+
+@app.route('/admin/users/create', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin'])
+def users_create():
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password')
+        role = request.form.get('role')
+        
+        errors = False
+        if not username:
+            flash('Имя пользователя обязательно', 'danger')
+            errors = True
+        if not email:
+            flash('Email обязателен', 'danger')
+            errors = True
+        if not password or len(password) < 4:
+            flash('Пароль должен содержать минимум 4 символа', 'danger')
+            errors = True
+        
+        if not errors:
+            existing_user = User.query.filter_by(username=username).first()
+            if existing_user:
+                flash('Пользователь с таким именем уже существует', 'danger')
+            else:
+                user = User(
+                    username=username,
+                    email=email,
+                    password_hash=generate_password_hash(password),
+                    role=role,
+                    is_active=True
+                )
+                db.session.add(user)
+                db.session.commit()
+                log_action(current_user.id, 'create', 'User', user.id, f'Создан пользователь: {username} (роль: {role})')
+                flash('Пользователь успешно создан', 'success')
+                return redirect(url_for('users_list'))
+    
+    return render_template('user_form.html', user=None)
+
+@app.route('/admin/users/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@role_required(['admin'])
+def users_edit(id):
+    user = User.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip()
+        role = request.form.get('role')
+        is_active = request.form.get('is_active') == 'on'
+        password = request.form.get('password')
+        
+        if not email:
+            flash('Email обязателен', 'danger')
+        else:
+            user.email = email
+            user.role = role
+            user.is_active = is_active
+            
+            if password:
+                user.password_hash = generate_password_hash(password)
+            
+            db.session.commit()
+            log_action(current_user.id, 'update', 'User', user.id, f'Обновлен пользователь: {user.username}')
+            flash('Пользователь успешно обновлен', 'success')
+            return redirect(url_for('users_list'))
+    
+    return render_template('user_form.html', user=user)
+
+@app.route('/admin/users/delete/<int:id>', methods=['POST'])
+@login_required
+@role_required(['admin'])
+def users_delete(id):
+    user = User.query.get_or_404(id)
+    
+    if user.id == current_user.id:
+        flash('Нельзя удалить самого себя', 'danger')
+    else:
+        log_action(current_user.id, 'delete', 'User', user.id, f'Удален пользователь: {user.username}')
+        db.session.delete(user)
+        db.session.commit()
+        flash('Пользователь успешно удален', 'success')
+    
+    return redirect(url_for('users_list'))
+
+# ==================== ЖУРНАЛ ДЕЙСТВИЙ (только admin) ====================
+@app.route('/admin/activity-log')
+@login_required
+@role_required(['admin'])
+def activity_log():
+    logs = ActivityLog.query.order_by(ActivityLog.timestamp.desc()).all()
+    users = User.query.all()
+    actions = ['login', 'logout', 'create', 'update', 'delete']
+    entities = ['Country', 'Tour', 'Client', 'Application', 'User']
+    
+    return render_template('activity_log.html', logs=logs, users=users, 
+                         actions=actions, entities=entities)
+
+# ==================== ЗАПУСК ПРИЛОЖЕНИЯ ====================
+if __name__ == '__main__':
+    with app.app_context():
+        try:
+            db.create_all()
+            print("="*50)
+            print("База данных успешно создана!")
+            print(f"Путь к БД: {db_path}")
+            print("="*50)
+        except Exception as e:
+            print(f"Ошибка создания БД: {e}")
+    
+    print("\nЗапуск сервера...")
+    print("Откройте в браузере: http://127.0.0.1:5000")
+    app.run(debug=True, host='127.0.0.1', port=5000)

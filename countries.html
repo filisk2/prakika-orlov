@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TravelHub Admin | Управление турами</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        /* Анимированный фон */
+        .bg-animation {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 20% 50%, rgba(0, 255, 255, 0.05) 0%, transparent 50%);
+            animation: pulse 10s ease-in-out infinite;
+        }
+
+        .bg-animation::after {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 80% 50%, rgba(255, 0, 255, 0.05) 0%, transparent 50%);
+            animation: pulse 8s ease-in-out infinite reverse;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-10%, -10%) rotate(0deg); }
+            50% { transform: translate(10%, 10%) rotate(180deg); }
+        }
+
+        /* Sidebar - стеклянный эффект */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 280px;
+            height: 100vh;
+            background: rgba(10, 14, 39, 0.95);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(0, 255, 255, 0.2);
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        .logo {
+            padding: 30px 25px;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .logo h2 {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 2px;
+        }
+
+        .logo p {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 5px;
+        }
+
+        .nav-item {
+            margin: 5px 15px;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            color: rgba(255, 255, 255, 0.7);
+            text-decoration: none;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .nav-link i {
+            width: 24px;
+            font-size: 18px;
+        }
+
+        .nav-link:hover {
+            background: rgba(0, 255, 255, 0.1);
+            color: #00ffff;
+            transform: translateX(5px);
+        }
+
+        .nav-link.active {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.2), rgba(255, 0, 255, 0.2));
+            color: #00ffff;
+            border-left: 3px solid #00ffff;
+        }
+
+        /* Main content */
+        .main-content {
+            margin-left: 280px;
+            padding: 20px 30px;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .top-bar {
+            background: rgba(10, 14, 39, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 15px 25px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(0, 255, 255, 0.1);
+            padding: 8px 20px;
+            border-radius: 50px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        /* Cards */
+        .stat-card {
+            background: rgba(10, 14, 39, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            border-color: #00ffff;
+            box-shadow: 0 10px 30px rgba(0, 255, 255, 0.1);
+        }
+
+        .stat-card .icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+
+        .stat-card .value {
+            font-size: 36px;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .stat-card .label {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+        }
+
+        /* Tables */
+        .glass-card {
+            background: rgba(10, 14, 39, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .glass-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+        }
+
+        .glass-card-header h5 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px;
+            color: #00ffff;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        tr:hover {
+            background: rgba(0, 255, 255, 0.05);
+        }
+
+        /* Buttons */
+        .btn-neon {
+            background: linear-gradient(135deg, #00ffff, #0099ff);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-neon:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 255, 255, 0.3);
+        }
+
+        .btn-warning-neon {
+            background: linear-gradient(135deg, #ff6600, #ff3300);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-danger-neon {
+            background: linear-gradient(135deg, #ff0066, #ff00ff);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Forms */
+        .form-control {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            padding: 10px 15px;
+            border-radius: 10px;
+            color: white;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #00ffff;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #00ffff;
+            font-weight: 500;
+        }
+
+        /* Badges */
+        .badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .badge-new { background: rgba(0, 255, 255, 0.2); color: #00ffff; }
+        .badge-confirmed { background: rgba(0, 255, 0, 0.2); color: #00ff00; }
+        .badge-cancelled { background: rgba(255, 0, 0, 0.2); color: #ff0000; }
+        
+        /* Role badges */
+        .role-admin { background: rgba(255, 0, 255, 0.3); color: #ff00ff; }
+        .role-manager { background: rgba(0, 255, 255, 0.3); color: #00ffff; }
+        .role-viewer { background: rgba(255, 255, 0, 0.3); color: #ffff00; }
+        
+        /* Status badges */
+        .status-active { background: rgba(0, 255, 0, 0.3); color: #00ff00; }
+        .status-inactive { background: rgba(255, 0, 0, 0.3); color: #ff0000; }
+
+        /* Alerts */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-success {
+            background: rgba(0, 255, 0, 0.2);
+            border: 1px solid #00ff00;
+            color: #00ff00;
+        }
+
+        .alert-danger {
+            background: rgba(255, 0, 0, 0.2);
+            border: 1px solid #ff0000;
+            color: #ff0000;
+        }
+
+        .alert-info {
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid #00ffff;
+            color: #00ffff;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(10, 14, 39, 0.9);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            border-radius: 10px;
+        }
+
+        /* Grid */
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            margin: -10px;
+        }
+
+        .col {
+            flex: 1;
+            padding: 10px;
+            min-width: 250px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="bg-animation"></div>
+    
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <h2><i class="fas fa-globe"></i> TravelHub</h2>
+            <p>Административная панель</p>
+        </div>
+        
+        <ul class="nav flex-column" style="list-style: none;">
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+                    <i class="fas fa-chart-line"></i> <span>Дашборд</span>
+                </a>
+            </li>
+            
+            <!-- Страны - только для admin -->
+            {% if current_user.role == 'admin' %}
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['countries_list', 'countries_create', 'countries_edit'] %}active{% endif %}" href="{{ url_for('countries_list') }}">
+                    <i class="fas fa-map-marker-alt"></i> <span>Страны</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- Туры - для admin и manager -->
+            {% if current_user.role in ['admin', 'manager'] %}
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['tours_list', 'tours_create', 'tours_edit'] %}active{% endif %}" href="{{ url_for('tours_list') }}">
+                    <i class="fas fa-plane"></i> <span>Туры</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- Клиенты - для всех -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['clients_list', 'clients_create', 'clients_edit'] %}active{% endif %}" href="{{ url_for('clients_list') }}">
+                    <i class="fas fa-users"></i> <span>Клиенты</span>
+                </a>
+            </li>
+            
+            <!-- Заявки - для всех -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['applications_list', 'applications_create', 'applications_edit'] %}active{% endif %}" href="{{ url_for('applications_list') }}">
+                    <i class="fas fa-ticket-alt"></i> <span>Заявки</span>
+                </a>
+            </li>
+            
+            <!-- Пользователи - только для admin -->
+            {% if current_user.role == 'admin' %}
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['users_list', 'users_create', 'users_edit'] %}active{% endif %}" href="{{ url_for('users_list') }}">
+                    <i class="fas fa-user-shield"></i> <span>Пользователи</span>
+                </a>
+            </li>
+            
+            <!-- Журнал действий - только для admin -->
+            <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'activity_log' %}active{% endif %}" href="{{ url_for('activity_log') }}">
+                    <i class="fas fa-history"></i> <span>Журнал</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <li class="nav-item" style="margin-top: 50px;">
+                <a class="nav-link" href="{{ url_for('logout') }}" style="color: #ff0066;">
+                    <i class="fas fa-sign-out-alt"></i> <span>Выход</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h1 class="page-title">
+                    {% if request.endpoint == 'dashboard' %}Панель управления
+                    {% elif request.endpoint == 'countries_list' %}География
+                    {% elif request.endpoint == 'tours_list' %}Туры
+                    {% elif request.endpoint == 'clients_list' %}Клиенты
+                    {% elif request.endpoint == 'applications_list' %}Заявки
+                    {% elif request.endpoint == 'users_list' %}Команда
+                    {% elif request.endpoint == 'activity_log' %}Аудит
+                    {% else %}Управление{% endif %}
+                </h1>
+            </div>
+            <div class="user-info">
+                <div class="user-avatar">
+                    {{ current_user.username[0].upper() }}
+                </div>
+                <div>
+                    <div style="font-weight: 600;">{{ current_user.username }}</div>
+                    <div style="font-size: 12px;">
+                        {% if current_user.role == 'admin' %}
+                        <span style="color: #ff00ff;">👑 Администратор</span>
+                        {% elif current_user.role == 'manager' %}
+                        <span style="color: #00ffff;">⚙️ Менеджер</span>
+                        {% else %}
+                        <span style="color: #ffff00;">👁️ Наблюдатель</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'danger' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        {% block content %}{% endblock %}
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-user"></i> {% if client %}Редактировать{% else %}Добавить{% endif %} клиента</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="mb-3">
+                <label for="full_name" class="form-label">ФИО <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="full_name" name="full_name" 
+                       value="{{ client.full_name if client else '' }}" required>
+            </div>
+            
+            <div class="mb-3">
+                <label for="phone" class="form-label">Телефон <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="phone" name="phone" 
+                       value="{{ client.phone if client else '' }}" required>
+                <small class="text-muted">Например: +7 (999) 123-45-67</small>
+            </div>
+            
+            <div class="mb-3">
+                <label for="email" class="form-label">Email</label>
+                <input type="email" class="form-control" id="email" name="email" 
+                       value="{{ client.email if client else '' }}">
+            </div>
+            
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Сохранить
+            </button>
+            <a href="{{ url_for('clients_list') }}" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Отмена
+            </a>
+        </form>
+    </div>
+</div>
+{% endblock %}

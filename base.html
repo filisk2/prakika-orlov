@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-history"></i> Журнал действий</h5>
+    </div>
+    <div class="card-body">
+        <!-- Фильтры -->
+        <form method="GET" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <label class="form-label">Пользователь</label>
+                <select name="user_id" class="form-select">
+                    <option value="">Все</option>
+                    {% for user in users %}
+                    <option value="{{ user.id }}" {% if selected_user == user.id %}selected{% endif %}>
+                        {{ user.username }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="col-md-2">
+                <label class="form-label">Действие</label>
+                <select name="action" class="form-select">
+                    <option value="">Все</option>
+                    {% for act in actions %}
+                    <option value="{{ act }}" {% if selected_action == act %}selected{% endif %}>
+                        {{ act }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="col-md-2">
+                <label class="form-label">Сущность</label>
+                <select name="entity" class="form-select">
+                    <option value="">Все</option>
+                    {% for ent in entities %}
+                    <option value="{{ ent }}" {% if selected_entity == ent %}selected{% endif %}>
+                        {{ ent }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="col-md-2">
+                <label class="form-label">Дата с</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from or '' }}">
+            </div>
+            
+            <div class="col-md-2">
+                <label class="form-label">Дата по</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to or '' }}">
+            </div>
+            
+            <div class="col-md-1">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+        </form>
+        
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Время</th>
+                        <th>Пользователь</th>
+                        <th>Действие</th>
+                        <th>Сущность</th>
+                        <th>Детали</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.timestamp.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                        <td>
+                            <strong>{{ log.user.username if log.user else 'Удален' }}</strong>
+                            {% if log.user and log.user.role == 'admin' %}
+                            <span class="badge bg-danger">admin</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if log.action == 'login' %}bg-success{% elif log.action == 'logout' %}bg-secondary{% elif log.action == 'create' %}bg-primary{% elif log.action == 'update' %}bg-warning{% elif log.action == 'delete' %}bg-danger{% endif %}">
+                                {{ log.action }}
+                            </span>
+                        </td>
+                        <td>{{ log.entity or '-' }}</td>
+                        <td>{{ log.details or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if not logs %}
+        <p class="text-muted text-center">Нет записей в журнале</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

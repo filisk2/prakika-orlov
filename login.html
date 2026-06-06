@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="glass-card">
+    <div class="glass-card-header">
+        <h5><i class="fas fa-map-marker-alt"></i> География путешествий</h5>
+        <a href="{{ url_for('countries_create') }}" class="btn-neon">
+            <i class="fas fa-plus"></i> Добавить страну
+        </a>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;">
+        {% for country in countries %}
+        <div style="background: rgba(0, 0, 0, 0.3); border-radius: 15px; padding: 15px; border: 1px solid rgba(0, 255, 255, 0.2); transition: all 0.3s;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <i class="fas fa-flag-checkered" style="color: #00ffff; font-size: 24px;"></i>
+                    <h4 style="margin-top: 10px;">{{ country.name }}</h4>
+                    <small style="color: rgba(255,255,255,0.5);">
+                        <i class="fas fa-plane"></i> {{ country.tours|length }} туров
+                    </small>
+                </div>
+                <div>
+                    <a href="{{ url_for('countries_edit', id=country.id) }}" class="btn-warning-neon" style="padding: 8px 12px; border-radius: 8px; display: inline-block; margin-right: 5px;">
+                        <i class="fas fa-edit"></i>
+                    </a>
+                    <form method="POST" action="{{ url_for('countries_delete', id=country.id) }}" style="display: inline;" onsubmit="return confirm('Удалить страну {{ country.name }}?');">
+                        <button type="submit" class="btn-danger-neon" style="padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if not countries %}
+    <p style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px;">
+        <i class="fas fa-inbox"></i> Нет добавленных стран<br>
+        <a href="{{ url_for('countries_create') }}" class="btn-neon" style="margin-top: 15px; display: inline-block;">
+            Добавить первую страну
+        </a>
+    </p>
+    {% endif %}
+</div>
+{% endblock %}
